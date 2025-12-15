@@ -1,0 +1,5 @@
+api_name,base_url,path,method,description,example,working,auth_required
+Video Player API,https://api.svt.se/videoplayer-api,/video/{video_id},GET,Get video metadata and stream URLs,https://api.svt.se/videoplayer-api/video/jMy6gAX,YES,NO
+Video API,https://api.svt.se/video,/{video_id},GET,Alternative video metadata endpoint,https://api.svt.se/video/jMy6gAX,YES,NO
+Content GraphQL,https://contento.svt.se,/graphql,POST,GraphQL API for content queries,https://contento.svt.se/graphql,UNKNOWN,NO
+Search GraphQL,https://contento-search.svt.se,/graphql,POST,GraphQL search API,https://contento-search.svt.se/graphql,UNKNOWN,NO

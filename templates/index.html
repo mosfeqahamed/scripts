@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SVT Play - Stream Player</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.4.12"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            min-height: 100vh;
+        }
+
+        .header {
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+            padding: 1.5rem 2rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .header h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .header .subtitle {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 0.9rem;
+        }
+
+        .stats {
+            display: flex;
+            gap: 2rem;
+            margin-top: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .stat-item {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+        }
+
+        .stat-item strong {
+            color: #ffd700;
+            font-weight: 600;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .controls {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 1.5rem;
+            border-radius: 12px;
+            margin-bottom: 2rem;
+        }
+
+        .search-box {
+            width: 100%;
+            padding: 1rem;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            font-size: 1rem;
+            outline: none;
+            transition: all 0.3s;
+        }
+
+        .search-box::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .search-box:focus {
+            border-color: rgba(255, 255, 255, 0.5);
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .video-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1.5rem;
+            margin-top: 2rem;
+        }
+
+        .video-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+
+        .video-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        .video-thumbnail {
+            width: 100%;
+            height: 180px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .video-card[data-region="world"] .video-thumbnail {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+        }
+
+        .play-icon {
+            font-size: 3rem;
+            opacity: 0.8;
+        }
+
+        .video-info {
+            padding: 1rem;
+        }
+
+        .video-title {
+            font-weight: 600;
+            font-size: 1rem;
+            margin-bottom: 0.5rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .video-meta {
+            font-size: 0.75rem;
+            color: rgba(255, 255, 255, 0.7);
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            background: rgba(255, 215, 0, 0.2);
+            color: #ffd700;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+
+        .badge.live {
+            background: rgba(255, 0, 0, 0.2);
+            color: #ff4444;
+        }
+        
+        .badge.format-count {
+            background: rgba(102, 126, 234, 0.2);
+            color: #667eea;
+        }
+
+        .region-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            padding: 0.3rem 0.6rem;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: 700;
+        }
+
+        .region-badge.world {
+            background: rgba(40, 167, 69, 0.9);
+            color: white;
+        }
+
+        .region-badge.sweden {
+            background: rgba(255, 193, 7, 0.9);
+            color: #000;
+        }
+
+        .video-card[data-region="world"] {
+            border: 2px solid rgba(40, 167, 69, 0.5);
+        }
+
+        .filter-buttons {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .filter-btn {
+            padding: 0.5rem 1rem;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            background: transparent;
+            color: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+        }
+
+        .filter-btn:hover, .filter-btn.active {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: rgba(255, 255, 255, 0.5);
+        }
+
+        .filter-btn.world.active {
+            background: rgba(40, 167, 69, 0.3);
+            border-color: #28a745;
+        }
+
+        .filter-btn.sweden.active {
+            background: rgba(255, 193, 7, 0.3);
+            border-color: #ffc107;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: #1a1a1a;
+            border-radius: 12px;
+            padding: 2rem;
+            max-width: 90%;
+            max-height: 90%;
+            overflow: auto;
+        }
+
+        .close-btn {
+            float: right;
+            font-size: 2rem;
+            cursor: pointer;
+            color: #fff;
+            background: none;
+            border: none;
+            padding: 0;
+            margin-bottom: 1rem;
+        }
+
+
+        .stream-info {
+            margin-top: 1rem;
+            padding: 1rem;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+        }
+
+        .stream-url {
+            word-break: break-all;
+            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.7);
+            margin-top: 0.5rem;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 3rem;
+            font-size: 1.2rem;
+        }
+
+        .no-results {
+            text-align: center;
+            padding: 3rem;
+            font-size: 1.2rem;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        @media (max-width: 768px) {
+            .video-grid {
+                grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            }
+            
+            .modal-content {
+                padding: 1rem;
+            }
+            
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🎬 SVT Play - Stream Player</h1>
+        <p class="subtitle">Browse and play extracted content</p>
+        <div class="stats" id="stats">
+            <div class="stat-item"><strong id="total-videos">0</strong> Videos</div>
+            <div class="stat-item"><strong id="total-streams">0</strong> Total Streams</div>
+            <div class="stat-item">Last Updated: <strong id="last-updated">Loading...</strong></div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="controls">
+            <input 
+                type="text" 
+                class="search-box" 
+                id="searchBox" 
+                placeholder="🔍 Search videos by title..."
+            >
+            <div class="filter-buttons">
+                <button class="filter-btn active" onclick="filterByRegion('all')" id="filterAll">📺 All Videos</button>
+                <button class="filter-btn world" onclick="filterByRegion('world')" id="filterWorld">🌍 International (Works Everywhere)</button>
+                <button class="filter-btn sweden" onclick="filterByRegion('sweden')" id="filterSweden">🇸🇪 Sweden Only (Need VPN)</button>
+            </div>
+            <div style="margin-top: 1rem; padding: 0.8rem; background: rgba(40, 167, 69, 0.2); border-radius: 8px; border-left: 3px solid #28a745;">
+                <strong style="color: #28a745;">💡 Tip:</strong>
+                <span style="font-size: 0.9rem;"> Click "🌍 International" to see videos that work without VPN!</span>
+            </div>
+        </div>
+
+        <div id="videoGrid" class="video-grid">
+            <div class="loading">Loading videos...</div>
+        </div>
+
+        <div class="no-results" id="noResults" style="display: none;">
+            No videos found matching your search.
+        </div>
+    </div>
+
+    <!-- Video Player Modal -->
+    <div id="videoModal" class="modal">
+        <div class="modal-content" style="max-width: 900px;">
+            <button class="close-btn" onclick="closePlayer()">&times;</button>
+            <h2 id="modalTitle" style="margin-bottom: 1rem;">Video Player</h2>
+            
+            <!-- Player Container -->
+            <div id="playerContainer" style="background: #000; border-radius: 8px; overflow: hidden; position: relative; min-height: 400px;">
+                <video 
+                    id="videoPlayer" 
+                    controls 
+                    autoplay
+                    playsinline
+                    style="width: 100%; height: 100%; min-height: 400px; background: #000;"
+                >
+                    Your browser does not support video playback.
+                </video>
+                
+                <!-- Loading Overlay -->
+                <div id="loadingOverlay" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); display: flex; flex-direction: column; align-items: center; justify-content: center; color: white;">
+                    <div style="font-size: 3rem; margin-bottom: 1rem;">⏳</div>
+                    <div style="font-size: 1.2rem;">Loading stream...</div>
+                    <div style="font-size: 0.9rem; margin-top: 0.5rem; color: #aaa;" id="loadingStatus">Connecting...</div>
+                </div>
+            </div>
+
+            <div class="stream-info" style="margin-top: 1.5rem;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                    <div><strong>Video ID:</strong> <span id="videoId"></span></div>
+                    <div><strong>Region:</strong> <span id="videoRegion"></span></div>
+                </div>
+                
+                <!-- Format Selector -->
+                <div style="margin-bottom: 1rem;">
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: bold;">Select Format:</label>
+                    <select id="formatSelector" onchange="changeFormat()" style="width: 100%; padding: 0.8rem; background: #2a2a2a; border: 1px solid #444; border-radius: 8px; color: white; font-size: 0.9rem; cursor: pointer;">
+                    </select>
+                </div>
+                
+                <!-- Action Buttons -->
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem;">
+                    <button onclick="copyStreamUrl()" style="flex: 1; min-width: 150px; padding: 0.8rem 1rem; background: #667eea; border: none; border-radius: 8px; color: white; cursor: pointer; font-size: 0.9rem; font-weight: 600;">
+                        📋 Copy Stream URL
+                    </button>
+                    <button onclick="openInVLC()" style="flex: 1; min-width: 150px; padding: 0.8rem 1rem; background: #ff6b35; border: none; border-radius: 8px; color: white; cursor: pointer; font-size: 0.9rem; font-weight: 600;">
+                        📺 Open in VLC (Recommended)
+                    </button>
+                    <button onclick="downloadM3U()" style="flex: 1; min-width: 150px; padding: 0.8rem 1rem; background: #28a745; border: none; border-radius: 8px; color: white; cursor: pointer; font-size: 0.9rem; font-weight: 600;">
+                        ⬇️ Download .m3u
+                    </button>
+                </div>
+                
+                <div style="background: rgba(255, 255, 255, 0.05); padding: 0.8rem; border-radius: 6px; margin-bottom: 1rem;">
+                    <strong style="font-size: 0.85rem;">Stream URL:</strong>
+                    <div class="stream-url" id="streamUrl" style="word-break: break-all; font-size: 0.75rem; margin-top: 0.3rem;"></div>
+                </div>
+                
+                <!-- Help Box -->
+                <div style="background: linear-gradient(135deg, rgba(255, 107, 53, 0.2), rgba(102, 126, 234, 0.2)); padding: 1.2rem; border-radius: 8px; border: 1px solid rgba(255, 107, 53, 0.3);">
+                    <div style="font-weight: 700; font-size: 1rem; margin-bottom: 0.8rem; color: #ff6b35;">
+                        🎬 Best Way to Watch
+                    </div>
+                    <div style="font-size: 0.9rem; line-height: 1.6;">
+                        <strong>1.</strong> Click <strong>"📺 Open in VLC"</strong> button above<br>
+                        <strong>2.</strong> If VLC doesn't open, download it: <a href="https://www.videolan.org/" target="_blank" style="color: #667eea;">videolan.org</a><br>
+                        <strong>3.</strong> Or click <strong>"📋 Copy Stream URL"</strong> → Open VLC → Press Ctrl+N → Paste → Play
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let allStreams = [];
+
+        // Load streams on page load
+        async function loadStreams() {
+            try {
+                const response = await fetch('/api/streams');
+                const data = await response.json();
+                allStreams = data.streams;
+                displayStreams(allStreams);
+                loadStats();
+            } catch (error) {
+                console.error('Error loading streams:', error);
+                document.getElementById('videoGrid').innerHTML = '<div class="loading">Error loading videos. Please refresh the page.</div>';
+            }
+        }
+
+        // Load statistics
+        async function loadStats() {
+            try {
+                const response = await fetch('/api/stats');
+                const stats = await response.json();
+                document.getElementById('total-videos').textContent = stats.unique_videos;
+                document.getElementById('total-streams').textContent = stats.total_streams;
+                document.getElementById('last-updated').textContent = stats.last_updated;
+            } catch (error) {
+                console.error('Error loading stats:', error);
+            }
+        }
+
+        // Display streams in grid
+        function displayStreams(streams) {
+            const grid = document.getElementById('videoGrid');
+            const noResults = document.getElementById('noResults');
+
+            if (streams.length === 0) {
+                grid.style.display = 'none';
+                noResults.style.display = 'block';
+                return;
+            }
+
+            grid.style.display = 'grid';
+            noResults.style.display = 'none';
+
+            grid.innerHTML = streams.map(stream => {
+                const isWorld = stream.stream_url && stream.stream_url.includes('/d0/world/');
+                const regionClass = isWorld ? 'world' : 'sweden';
+                const regionText = isWorld ? '🌍 WORLD' : '🇸🇪 SWEDEN';
+                
+                // Count formats
+                const formats = stream.formats || [];
+                const hlsCount = formats.filter(f => f.type === 'HLS').length;
+                const dashCount = formats.filter(f => f.type === 'DASH').length;
+                const formatInfo = `${hlsCount} HLS, ${dashCount} DASH`;
+                
+                return `
+                <div class="video-card" onclick="playVideo('${stream.video_id}')" data-region="${regionClass}">
+                    <div class="video-thumbnail">
+                        <div class="play-icon">▶</div>
+                        <div class="region-badge ${regionClass}">${regionText}</div>
+                    </div>
+                    <div class="video-info">
+                        <div class="video-title">${escapeHtml(stream.title)}</div>
+                        <div class="video-meta">
+                            <span class="badge">${stream.stream_type || 'HLS'}</span>
+                            <span class="badge format-count">${formats.length} formats</span>
+                            ${stream.live === 'True' ? '<span class="badge live">LIVE</span>' : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+            }).join('');
+        }
+
+        let currentFilter = 'all';
+
+        // Search functionality
+        document.getElementById('searchBox').addEventListener('input', (e) => {
+            applyFilters();
+        });
+
+        // Filter by region
+        function filterByRegion(region) {
+            currentFilter = region;
+            
+            // Update button states
+            document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+            if (region === 'all') document.getElementById('filterAll').classList.add('active');
+            else if (region === 'world') document.getElementById('filterWorld').classList.add('active');
+            else if (region === 'sweden') document.getElementById('filterSweden').classList.add('active');
+            
+            applyFilters();
+        }
+
+        function applyFilters() {
+            const searchTerm = document.getElementById('searchBox').value.toLowerCase();
+            
+            let filtered = allStreams.filter(stream => 
+                stream.title.toLowerCase().includes(searchTerm)
+            );
+            
+            if (currentFilter === 'world') {
+                filtered = filtered.filter(stream => 
+                    stream.stream_url && stream.stream_url.includes('/d0/world/')
+                );
+            } else if (currentFilter === 'sweden') {
+                filtered = filtered.filter(stream => 
+                    stream.stream_url && stream.stream_url.includes('/d0/se/')
+                );
+            }
+            
+            displayStreams(filtered);
+        }
+
+        // Play video
+        let hlsInstance = null;
+        let currentStream = null;
+        
+        function playVideo(videoId) {
+            const stream = allStreams.find(s => s.video_id === videoId);
+            if (!stream) return;
+            
+            currentStream = stream;
+
+            const isWorld = stream.stream_url && stream.stream_url.includes('/d0/world/');
+            const regionInfo = isWorld ? '🌍 International (Works Everywhere)' : '🇸🇪 Sweden Only (Need Swedish VPN)';
+            
+            document.getElementById('modalTitle').textContent = stream.title;
+            document.getElementById('videoId').textContent = stream.video_id;
+            document.getElementById('videoRegion').textContent = regionInfo;
+            document.getElementById('streamUrl').textContent = stream.stream_url;
+            
+            // Populate format selector
+            const formatSelector = document.getElementById('formatSelector');
+            const formats = stream.formats || [{format: stream.format, url: stream.stream_url, type: stream.stream_type || 'HLS'}];
+            
+            formatSelector.innerHTML = formats.map((f, idx) => {
+                const isCurrentWorld = f.url && f.url.includes('/d0/world/');
+                const regionTag = isCurrentWorld ? '🌍' : '🇸🇪';
+                const selected = f.url === stream.stream_url ? 'selected' : '';
+                return `<option value="${idx}" ${selected}>${regionTag} ${f.type} - ${f.format}</option>`;
+            }).join('');
+            
+            // Load the stream using the new loadStream function
+            loadStream(stream.stream_url, stream.stream_type || 'HLS');
+            
+            // Show the modal
+            document.getElementById('videoModal').classList.add('active');
+        }
+
+        // Change format
+        function changeFormat() {
+            if (!currentStream || !currentStream.formats) return;
+            
+            const formatSelector = document.getElementById('formatSelector');
+            const selectedIdx = parseInt(formatSelector.value);
+            const selectedFormat = currentStream.formats[selectedIdx];
+            
+            if (!selectedFormat) return;
+            
+            // Update displayed URL
+            document.getElementById('streamUrl').textContent = selectedFormat.url;
+            
+            // Update region info
+            const isWorld = selectedFormat.url && selectedFormat.url.includes('/d0/world/');
+            const regionInfo = isWorld ? '🌍 International (Works Everywhere)' : '🇸🇪 Sweden Only (Need Swedish VPN)';
+            document.getElementById('videoRegion').textContent = regionInfo;
+            
+            // Reload player with new format
+            loadStream(selectedFormat.url, selectedFormat.type);
+        }
+        
+        // Load stream into player
+        function loadStream(streamUrl, streamType) {
+            // Clean up previous instances
+            if (hlsInstance) {
+                hlsInstance.destroy();
+                hlsInstance = null;
+            }
+
+            const video = document.getElementById('videoPlayer');
+            const loadingOverlay = document.getElementById('loadingOverlay');
+            const loadingStatus = document.getElementById('loadingStatus');
+            
+            // Show loading
+            loadingOverlay.style.display = 'flex';
+            loadingOverlay.innerHTML = `
+                <div style="font-size: 3rem; margin-bottom: 1rem;">⏳</div>
+                <div style="font-size: 1.2rem;">Loading stream...</div>
+                <div style="font-size: 0.9rem; margin-top: 0.5rem; color: #aaa;" id="loadingStatus">Connecting...</div>
+            `;
+            
+            if (streamType === 'DASH') {
+                // DASH streams need different handling
+                loadingOverlay.innerHTML = `
+                    <div style="font-size: 3rem; margin-bottom: 1rem;">📺</div>
+                    <div style="font-size: 1.2rem;">DASH Stream Selected</div>
+                    <div style="font-size: 0.9rem; margin-top: 0.5rem; color: #aaa;">Use VLC or Download .m3u for playback</div>
+                    <div style="margin-top: 1rem;">
+                        <button onclick="openInVLC()" style="padding: 0.8rem 1.5rem; background: #ff6b35; border: none; border-radius: 8px; color: white; cursor: pointer; font-weight: 600;">
+                            📺 Open in VLC
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+            
+            // Use HLS.js for HLS streams
+            if (Hls.isSupported()) {
+                hlsInstance = new Hls({
+                    debug: false,
+                    enableWorker: true,
+                    manifestLoadingTimeOut: 10000,
+                    manifestLoadingMaxRetry: 2,
+                    levelLoadingTimeOut: 10000,
+                    fragLoadingTimeOut: 20000,
+                });
+
+                hlsInstance.loadSource(streamUrl);
+                hlsInstance.attachMedia(video);
+
+                hlsInstance.on(Hls.Events.MANIFEST_PARSED, function() {
+                    loadingOverlay.style.display = 'none';
+                    video.play().catch(e => {
+                        loadingOverlay.innerHTML = `
+                            <div style="font-size: 4rem; cursor: pointer;" onclick="document.getElementById('videoPlayer').play(); this.parentElement.style.display='none';">▶️</div>
+                            <div style="margin-top: 1rem;">Click to Play</div>
+                        `;
+                    });
+                });
+
+                hlsInstance.on(Hls.Events.ERROR, function(event, data) {
+                    if (data.fatal) {
+                        loadingOverlay.innerHTML = `
+                            <div style="font-size: 3rem; margin-bottom: 1rem;">⚠️</div>
+                            <div style="font-size: 1.1rem; margin-bottom: 1rem;">Stream blocked by geo-restriction</div>
+                            <div style="font-size: 0.9rem; color: #aaa; margin-bottom: 1rem;">Use VLC player or Swedish VPN</div>
+                            <button onclick="openInVLC()" style="padding: 0.8rem 1.5rem; background: #ff6b35; border: none; border-radius: 8px; color: white; cursor: pointer; font-weight: 600;">
+                                📺 Open in VLC
+                            </button>
+                        `;
+                    }
+                });
+            } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                video.src = streamUrl;
+                video.addEventListener('loadedmetadata', function() {
+                    loadingOverlay.style.display = 'none';
+                    video.play();
+                });
+            }
+        }
+
+        // Close player
+        function closePlayer() {
+            const video = document.getElementById('videoPlayer');
+            
+            if (video) {
+                video.pause();
+                video.src = '';
+            }
+            
+            if (hlsInstance) {
+                hlsInstance.destroy();
+                hlsInstance = null;
+            }
+            
+            // Reset loading overlay
+            const loadingOverlay = document.getElementById('loadingOverlay');
+            if (loadingOverlay) {
+                loadingOverlay.style.display = 'flex';
+                loadingOverlay.innerHTML = `
+                    <div style="font-size: 3rem; margin-bottom: 1rem;">⏳</div>
+                    <div style="font-size: 1.2rem;">Loading stream...</div>
+                    <div style="font-size: 0.9rem; margin-top: 0.5rem; color: #aaa;" id="loadingStatus">Connecting...</div>
+                `;
+            }
+            
+            document.getElementById('videoModal').classList.remove('active');
+        }
+
+        // Copy stream URL to clipboard
+        function copyStreamUrl() {
+            const url = document.getElementById('streamUrl').textContent;
+            navigator.clipboard.writeText(url).then(() => {
+                alert('✓ Stream URL copied to clipboard!\n\nYou can now:\n1. Open VLC Media Player\n2. Press Ctrl+N (or Cmd+N on Mac)\n3. Paste the URL\n4. Click Play');
+            }).catch(err => {
+                console.error('Failed to copy:', err);
+                // Fallback: select text
+                const range = document.createRange();
+                range.selectNode(document.getElementById('streamUrl'));
+                window.getSelection().removeAllRanges();
+                window.getSelection().addRange(range);
+                alert('Please press Ctrl+C (or Cmd+C on Mac) to copy the selected URL');
+            });
+        }
+
+        // Open stream in VLC
+        function openInVLC() {
+            const url = document.getElementById('streamUrl').textContent;
+            
+            // Copy to clipboard first
+            navigator.clipboard.writeText(url).then(() => {
+                // Try VLC protocol handler
+                const vlcUrl = 'vlc://' + url;
+                
+                // Create hidden iframe to try protocol
+                const iframe = document.createElement('iframe');
+                iframe.style.display = 'none';
+                document.body.appendChild(iframe);
+                
+                try {
+                    iframe.contentWindow.location.href = vlcUrl;
+                } catch (e) {
+                    console.log('VLC protocol failed, using fallback');
+                }
+                
+                setTimeout(() => {
+                    iframe.remove();
+                    alert('✅ Stream URL copied to clipboard!\n\n📺 To play in VLC:\n\n1. Open VLC Media Player\n2. Press Ctrl+N (or Media → Open Network Stream)\n3. Paste the URL (Ctrl+V)\n4. Click Play\n\n💡 Download VLC: https://www.videolan.org/');
+                }, 300);
+            }).catch(() => {
+                alert('Please manually copy the URL shown below and paste it in VLC Media Player.');
+            });
+        }
+
+        // Download as M3U file
+        function downloadM3U() {
+            const url = document.getElementById('streamUrl').textContent;
+            const title = document.getElementById('modalTitle').textContent;
+            
+            const m3uContent = `#EXTM3U
+#EXTINF:-1,${title}
+${url}`;
+            
+            const blob = new Blob([m3uContent], { type: 'audio/x-mpegurl' });
+            const downloadUrl = URL.createObjectURL(blob);
+            
+            const a = document.createElement('a');
+            a.href = downloadUrl;
+            a.download = `${title.replace(/[^a-z0-9]/gi, '_')}.m3u`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(downloadUrl);
+            
+            alert('✅ M3U file downloaded!\n\nDouble-click the downloaded file to open in VLC or your default media player.');
+        }
+
+        // Utility functions
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function formatDuration(seconds) {
+            if (!seconds || seconds == 0) return '';
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // Close modal on escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closePlayer();
+            }
+        });
+
+        // Load streams on page load
+        loadStreams();
+    </script>
+</body>
+</html>
+
